@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+# per-commit hooks — non-pnpm path via core.hooksPath
+# 秘密・個人情報の検査は doxguard と gitleaks が担う（CI）。

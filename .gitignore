@@ -1,0 +1,78 @@
+# === Rust / Cargo ===
+target/
+Cargo.lock.bak
+
+# === OS / エディタ ===
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# === ログ・一時・スクラッチ ===
+*.log
+*.jsonl
+!tests/fixtures/**/*.jsonl
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# === AI ツールのローカル状態（トークンを含む可能性あり） ===
+.claude/
+.codex-tmp/
+
+# === ローカル/プライベート追記（fresh public clone から除外） ===
+.env
+.env.*
+!.env.example
+*.local
+*.local.*
+*.local.md
+*.local.json
+docs/local/
+
+# === 認証情報・secrets・鍵（public へ絶対に出さない） ===
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+secrets.*
+*.secret.*
+*credential*
+.netrc
+.npmrc
+.pypirc
+
+# === smoke 実測データ（実プロジェクト名入り・コミットしない） ===
+_smoke*
+
+# === ツール生成キャッシュ（アカウント ID 等の識別子を含み得る・追跡しない） ===
+.wrangler/
+.vercel/
+.netlify/
+.firebase/
+.turbo/
+.parcel-cache/
+.terraform/
+.serverless/
+**/supabase/.temp/
+
+# 開発計画 md はすべて docs/local/archive/ 配下で管理する。
+# リポ直下 archive/ へ置くと公開追跡されるため封をする（offline-md-editor-viewer ef29430 と同じ対処）。
+/archive/
+
+# === project-init 推奨の追記（2026-09-28・templates/gitignore から不足分のみ） ===
+/brag-output/
+.commandcode/
+.cursor/
+opencode.json*
+.docsweep/
+scripts/local/
