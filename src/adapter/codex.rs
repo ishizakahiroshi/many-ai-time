@@ -1,8 +1,10 @@
-use crate::adapter::Adapter;
+use crate::adapter::{Adapter, RootOrigin};
 use crate::error::ParseError;
 use crate::types::{EventSource, Session, TimestampMs};
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
+
+pub const ENV_VAR: &str = "CODEX_HOME";
 
 pub struct CodexAdapter {
     root: PathBuf,
@@ -10,15 +12,28 @@ pub struct CodexAdapter {
 
 impl CodexAdapter {
     pub fn new() -> Self {
-        let root = std::env::var_os("CODEX_HOME")
-            .map(PathBuf::from)
-            .or_else(|| super::home_dir().map(|h| h.join(".codex")))
+        Self::detect().0
+    }
+
+    /// Resolve the root from `CODEX_HOME`, else `~/.codex`, and say which
+    /// one was used.
+    pub fn detect() -> (Self, RootOrigin) {
+        if let Some(root) = super::env_dir(ENV_VAR) {
+            return (Self { root }, RootOrigin::Env(ENV_VAR));
+        }
+        let root = super::home_dir()
+            .map(|h| h.join(".codex"))
             .unwrap_or_else(|| PathBuf::from(".codex"));
-        Self { root }
+        (Self { root }, RootOrigin::Default)
     }
 
     pub fn with_root(root: PathBuf) -> Self {
         Self { root }
+    }
+
+    /// The base directory (the one `--codex-dir` names).
+    pub fn root(&self) -> &Path {
+        &self.root
     }
 }
 

@@ -1,8 +1,10 @@
-use crate::adapter::Adapter;
+use crate::adapter::{Adapter, RootOrigin};
 use crate::error::ParseError;
 use crate::types::{EventSource, Session, TimestampMs};
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
+
+pub const ENV_VAR: &str = "CLAUDE_CONFIG_DIR";
 
 pub struct ClaudeAdapter {
     root: PathBuf,
@@ -10,15 +12,28 @@ pub struct ClaudeAdapter {
 
 impl ClaudeAdapter {
     pub fn new() -> Self {
-        let root = std::env::var_os("CLAUDE_CONFIG_DIR")
-            .map(PathBuf::from)
-            .or_else(|| super::home_dir().map(|h| h.join(".claude")))
+        Self::detect().0
+    }
+
+    /// Resolve the root from `CLAUDE_CONFIG_DIR`, else `~/.claude`, and say
+    /// which one was used.
+    pub fn detect() -> (Self, RootOrigin) {
+        if let Some(root) = super::env_dir(ENV_VAR) {
+            return (Self { root }, RootOrigin::Env(ENV_VAR));
+        }
+        let root = super::home_dir()
+            .map(|h| h.join(".claude"))
             .unwrap_or_else(|| PathBuf::from(".claude"));
-        Self { root }
+        (Self { root }, RootOrigin::Default)
     }
 
     pub fn with_root(root: PathBuf) -> Self {
         Self { root }
+    }
+
+    /// The base directory (the one `--claude-dir` names).
+    pub fn root(&self) -> &Path {
+        &self.root
     }
 
     fn projects_dir(&self) -> PathBuf {

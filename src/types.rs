@@ -36,6 +36,16 @@ pub enum EventSource {
     Unknown,
 }
 
+impl EventSource {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            EventSource::Claude => "claude",
+            EventSource::Codex => "codex",
+            EventSource::Unknown => "unknown",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct RawEvent {
     pub ts: TimestampMs,
