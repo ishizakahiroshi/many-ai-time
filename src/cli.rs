@@ -1,5 +1,5 @@
-use crate::adapter::{scan_all, Adapter, ClaudeAdapter, CodexAdapter};
-use crate::output::{build_report, write_csv, write_json};
+use crate::adapter::{scan, ClaudeAdapter, CodexAdapter, RootOrigin, ScanTarget};
+use crate::output::{build_report, write_csv, write_diagnostics_summary, write_json, Diagnostics};
 use clap::{Parser, ValueEnum};
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -36,6 +36,11 @@ pub struct Args {
 
     #[arg(long, value_name = "ZONE", default_value = "UTC")]
     pub tz: String,
+
+    /// Exit non-zero (after printing the report) when any log file could not
+    /// be read or parsed.
+    #[arg(long)]
+    pub strict: bool,
 }
 
 #[derive(ValueEnum, Clone, Debug, PartialEq, Eq)]
@@ -60,32 +65,54 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         );
     }
 
-    let mut adapters: Vec<Box<dyn Adapter>> = Vec::new();
+    let mut targets: Vec<ScanTarget> = Vec::new();
     if args.source.contains(&Source::Claude) {
-        let adapter = match args.claude_dir.clone() {
-            Some(dir) => ClaudeAdapter::with_root(dir),
-            None => ClaudeAdapter::new(),
+        let (adapter, origin) = match args.claude_dir.clone() {
+            Some(dir) => (
+                ClaudeAdapter::with_root(dir),
+                RootOrigin::Flag("--claude-dir"),
+            ),
+            None => ClaudeAdapter::detect(),
         };
-        adapters.push(Box::new(adapter));
+        let base_dir = adapter.root().to_path_buf();
+        targets.push(ScanTarget {
+            adapter: Box::new(adapter),
+            base_dir,
+            origin,
+        });
     }
     if args.source.contains(&Source::Codex) {
-        let adapter = match args.codex_dir.clone() {
-            Some(dir) => CodexAdapter::with_root(dir),
-            None => CodexAdapter::new(),
+        let (adapter, origin) = match args.codex_dir.clone() {
+            Some(dir) => (
+                CodexAdapter::with_root(dir),
+                RootOrigin::Flag("--codex-dir"),
+            ),
+            None => CodexAdapter::detect(),
         };
-        adapters.push(Box::new(adapter));
+        let base_dir = adapter.root().to_path_buf();
+        targets.push(ScanTarget {
+            adapter: Box::new(adapter),
+            base_dir,
+            origin,
+        });
     }
 
-    let sessions = scan_all(&adapters);
+    // An explicitly named root that is missing or unusable stops here, before
+    // anything is written to stdout.
+    let outcome = scan(&targets)?;
     let generated_at = jiff::Timestamp::now()
         .strftime("%Y-%m-%dT%H:%M:%SZ")
         .to_string();
-    let report = build_report(
-        &sessions,
+    let mut report = build_report(
+        &outcome.sessions,
         args.from.as_deref(),
         args.to.as_deref(),
         generated_at,
     );
+    report.diagnostics = Some(Diagnostics::from_sources(&outcome.sources));
+
+    // Best effort: a closed stderr must not stop the report.
+    let _ = write_diagnostics_summary(io::stderr().lock(), &outcome.sources);
 
     let stdout = io::stdout();
     let mut handle = stdout.lock();
@@ -94,6 +121,10 @@ pub fn run(args: Args) -> anyhow::Result<()> {
         Format::Csv => write_csv(&mut handle, &report)?,
     }
     handle.flush()?;
+
+    if args.strict && !outcome.is_complete() {
+        anyhow::bail!("scan incomplete: some log files could not be read or parsed (--strict)");
+    }
     Ok(())
 }
 
